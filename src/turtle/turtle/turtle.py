@@ -8,12 +8,11 @@ import math
 class TurtleCircleNode(Node):
     def __init__(self):
         super().__init__('turtle_circle_node')
+        self.flag=True
         # Создаем паблишер для отправки команд скорости в топик /turtle1/cmd_vel
         self.publisher_ = self.create_publisher(Twist, '/cmd_vel', 10)
         
         # Таймер срабатывает каждые 0.1 секунды (10 Гц)
-        self.x_target=3
-        self.y_target=3
         timer_period = 0.1
         self.timer = self.create_timer(timer_period, self.timer_callback)
 
@@ -24,6 +23,13 @@ class TurtleCircleNode(Node):
             10
         )
         self.current_odom = None
+
+    def flag_detecter(self):
+        return self.flag
+
+    def set_target(self, x, y):
+        self.x_target=x
+        self.y_target=y
         
     def odom_callback(self, msg: Odometry):
         self.current_odom = msg
@@ -54,10 +60,15 @@ class TurtleCircleNode(Node):
 
             msg.angular.z = 0.0
             msg.linear.x = v
+            if v < 0.2:
+                self.flag = False
+            else:
+                self.flag = True
         else:
             msg.angular.z = error
         
-        print(a, yaw, v)
+        self.get_logger().info(f"{a}, {yaw}, {v}")
+        # print(a, yaw, v)
         self.publisher_.publish(msg)
 
 
@@ -66,7 +77,38 @@ def main(args=None):
     turtle_circle_node = TurtleCircleNode()
     
     try:
-        rclpy.spin(turtle_circle_node)
+   
+
+        while rclpy.ok():
+            # Парсим координаты
+            coords = input().split()
+
+            
+            x = float(coords[0])
+            y = float(coords[1])
+            
+
+            # Устанавливаем цель в ноду
+            turtle_circle_node.set_target(x, y)
+            turtle_circle_node.get_logger().info(
+                f'Идём к точке (x={x:.2f}, y={y:.2f})...'
+            )
+
+
+            # Пока не достигли цели и не объявили недостижимой — «крутим» ноду
+            while rclpy.ok() and turtle_circle_node.flag_detecter():
+                rclpy.spin_once(turtle_circle_node, timeout_sec=0.1)
+
+            # Выводим результат
+            if not turtle_circle_node.flag_detecter():
+                print("Цель достигнута!")
+                turtle_circle_node.flag=True
+
+            else:
+                # Если вышли из цикла из-за rclpy.ok() == False
+                print("ROS остановлен извне.")
+                break
+
     except KeyboardInterrupt:
         pass
     finally:

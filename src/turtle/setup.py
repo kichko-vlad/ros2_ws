@@ -19,7 +19,9 @@ setup(
     license='TODO: License declaration',
     entry_points={
         'console_scripts': [
-            'turtle = turtle.turtle:main'
+            'turtle = turtle.turtle:main',
+            'gs = turtle.gs:main'
+
         ],
     },
 )
